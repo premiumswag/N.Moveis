@@ -212,7 +212,7 @@
             <span class="text-[11px] text-slate-400 font-semibold">Select server/episode below if stream fails</span>
           </div>
           <div class="relative aspect-video w-full bg-slate-950">
-            <iframe id="video-iframe" src="" class="w-full h-full border-0" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
+            <iframe id="video-iframe" src="" class="w-full h-full border-0" allowfullscreen webkitallowfullscreen mozallowfullscreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock" title="Video Player"></iframe>
             <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-center p-4">
               <div onclick="startPrimaryStream()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_35px_rgba(229,9,20,0.7)] cursor-pointer transition-transform hover:scale-110 mb-3">
                 <i class="fa-solid fa-play text-2xl ml-1"></i>
