@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#05070c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="N.Movies" />
   <title>N.Movies</title>
-  <link rel="icon" type="image/png" href="logo.png">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -16,6 +19,10 @@
         extend: {
           colors: {
             brand: { red: '#E50914', dark: '#05070c', surface: '#0d111a', card: '#111622' }
+          },
+          animation: { fadeIn: 'fadeIn 0.25s ease-out' },
+          keyframes: {
+            fadeIn: { '0%': { opacity: '0', transform: 'translateY(-4px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
           }
         }
       }
@@ -35,43 +42,45 @@
     .movie-card:hover { transform: translateY(-4px) scale(1.02); }
     .glass-nav { background: rgba(10, 13, 20, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
     .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    @media (orientation: landscape) and (max-height: 560px) {
-      body.player-landscape-active { height: 100vh; overflow: hidden; }
-      body.player-landscape-active > header,
-      body.player-landscape-active > nav,
-      body.player-landscape-active #trailer-modal { display: none !important; }
-      body.player-landscape-active > main {
-        position: fixed; inset: 0; z-index: 9999; width: 100%; max-width: none;
-        height: 100vh; margin: 0; padding: 0; overflow: hidden;
-      }
-      body.player-landscape-active > main > :not(#details-view),
-      body.player-landscape-active #details-view > :not(#details-content),
-      body.player-landscape-active #details-content > :not(#player-wrapper) {
-        display: none !important;
-      }
-      body.player-landscape-active #details-view,
-      body.player-landscape-active #details-content,
-      body.player-landscape-active #player-wrapper {
-        display: block !important; width: 100%; max-width: none; height: 100%;
-        margin: 0; overflow: hidden;
-      }
-      body.player-landscape-active #player-wrapper {
-        position: relative; border: 0; border-radius: 0;
-      }
-      body.player-landscape-active #player-wrapper > div:first-child { display: none; }
-      body.player-landscape-active #player-wrapper > .aspect-video {
-        position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto;
-      }
-      body.player-landscape-active #video-iframe {
-        position: absolute; inset: 0; width: 100%; height: 100%;
-      }
+    html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+
+    /* Notch / cutout / gesture-bar safe areas (viewport-fit=cover is enabled) */
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    .app-header { padding-top: env(safe-area-inset-top); }
+    .bottom-nav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
+
+    /* Player: fills the whole screen in landscape (phones) or when the user taps Full Screen */
+    .player-wrapper.fs-fill {
+      position: fixed; inset: 0; z-index: 60; width: 100%; height: 100vh; height: 100dvh;
+      margin: 0; border: 0; border-radius: 0; background: #000; box-shadow: none;
+      display: flex; flex-direction: column;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
+    .player-wrapper.fs-fill .player-bar { display: none; }
+    .player-wrapper.fs-fill .player-stage { flex: 1 1 auto; aspect-ratio: auto; height: auto; min-height: 0; }
+    body.player-fill { overflow: hidden; overscroll-behavior: none; }
+    .player-fs-float {
+      display: none; position: absolute; top: 10px; left: 10px; z-index: 5; width: 38px; height: 38px;
+      align-items: center; justify-content: center; border-radius: 9999px; color: #fff;
+      background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .25); opacity: .65;
+    }
+    .player-fs-float.is-visible { display: flex; }
+    .player-fs-float:active { opacity: 1; }
+
+    /* Toast */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 80;
+      transform: translate(-50%, 12px); max-width: min(92vw, 420px); padding: .6rem 1rem; border-radius: .75rem;
+      background: #1e293b; color: #f1f5f9; font-size: .8rem; font-weight: 700; border: 1px solid #334155;
+      box-shadow: 0 10px 30px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-8 selection:bg-red-600 selection:text-white">
+<body class="min-h-screen flex flex-col pb-20 lg:pb-8 selection:bg-red-600 selection:text-white">
 
   <!-- TOP NAVBAR (Desktop & Mobile) -->
-  <header class="sticky top-0 z-40 glass-nav border-b border-slate-800/80">
+  <header class="app-header sticky top-0 z-40 glass-nav border-b border-slate-800/80">
     <div class="max-w-[1400px] mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
       
       <!-- Brand Logo -->
@@ -111,7 +120,7 @@
         <button onclick="loadCategory('/ongoing', 'Ongoing Series')" class="nav-btn px-3.5 py-2 rounded-xl text-slate-300 hover:bg-slate-900 hover:text-white transition-all flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Ongoing
         </button>
-        <button onclick="loadCategory('/genre/animation', 'Anime Zone')" class="nav-btn px-3.5 py-2 rounded-xl text-slate-300 hover:bg-slate-900 hover:text-white transition-all flex items-center gap-1.5">
+        <button onclick="loadCategory('/anime', 'Anime Zone')" class="nav-btn px-3.5 py-2 rounded-xl text-slate-300 hover:bg-slate-900 hover:text-white transition-all flex items-center gap-1.5">
           <i class="fa-solid fa-dragon text-amber-400"></i> Anime
         </button>
         <button onclick="showSavedWatchlist()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-800 transition-all flex items-center gap-1.5">
@@ -175,19 +184,6 @@
 
       <!-- Loading Skeleton -->
       <div id="grid-loader" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-        <script>
-          for(let i=0; i<12; i++) {
-            document.write(`
-              <div class="rounded-xl bg-slate-900/60 border border-slate-800/60 overflow-hidden animate-pulse">
-                <div class="w-full bg-slate-800/80" style="aspect-ratio: 2/3;"></div>
-                <div class="p-3 space-y-2">
-                  <div class="h-3 bg-slate-800 rounded w-3/4 mx-auto"></div>
-                  <div class="h-2 bg-slate-800 rounded w-1/2 mx-auto"></div>
-                </div>
-              </div>
-            `);
-          }
-        </script>
       </div>
 
       <!-- Movies Grid -->
@@ -234,23 +230,34 @@
       <div id="details-content" class="space-y-6">
         
         <!-- VIDEO PLAYER BOX -->
-        <div id="player-wrapper" class="rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
-          <div class="bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
-              <span id="player-heading" class="text-xs sm:text-sm font-extrabold text-white">Stream Player</span>
+        <div id="player-wrapper" class="player-wrapper rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
+          <div class="player-bar bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping shrink-0"></span>
+              <span id="player-heading" class="text-xs sm:text-sm font-extrabold text-white truncate">Stream Player</span>
             </div>
-            <span class="text-[11px] text-slate-400 font-semibold">Select server/episode below if stream fails</span>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="hidden md:inline text-[11px] text-slate-400 font-semibold">Select server/episode below if stream fails</span>
+              <button type="button" onclick="togglePlayerFullscreen()" aria-label="Full screen"
+                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold border border-slate-700 flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-expand"></i><span class="hidden sm:inline">Full Screen</span>
+              </button>
+            </div>
           </div>
-          <div class="relative aspect-video w-full bg-slate-950">
-            <iframe id="video-iframe" src="" class="w-full h-full border-0" allow="autoplay; picture-in-picture; encrypted-media; screen-wake-lock" title="Video Player"></iframe>
+          <div class="player-stage relative aspect-video w-full bg-slate-950">
+            <iframe id="video-iframe" src="about:blank" title="Video Player" class="w-full h-full border-0" allowfullscreen referrerpolicy="no-referrer"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock"
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
             <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-center p-4">
-              <div onclick="startPrimaryStream()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_35px_rgba(229,9,20,0.7)] cursor-pointer transition-transform hover:scale-110 mb-3">
+              <button type="button" onclick="startPrimaryStream()" aria-label="Start streaming" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_35px_rgba(229,9,20,0.7)] cursor-pointer transition-transform hover:scale-110 mb-3">
                 <i class="fa-solid fa-play text-2xl ml-1"></i>
-              </div>
+              </button>
               <h3 class="text-white font-black text-base sm:text-lg">Click to Start Streaming</h3>
               <p class="text-slate-400 text-xs mt-1">Direct Embed Player</p>
             </div>
+            <button id="player-fs-float" type="button" class="player-fs-float" onclick="togglePlayerFullscreen()" aria-label="Exit full screen">
+              <i id="player-fs-icon" class="fa-solid fa-compress"></i>
+            </button>
           </div>
         </div>
 
@@ -280,7 +287,7 @@
 
         <!-- MOVIE INFO & METADATA -->
         <div class="bg-slate-900/60 border border-slate-800/90 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row gap-6 items-start">
-          <img id="detail-poster" src="" alt="Poster" class="w-40 sm:w-52 rounded-xl border border-slate-700 shadow-xl mx-auto md:mx-0 object-cover" />
+          <img id="detail-poster" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Poster" class="w-40 sm:w-52 rounded-xl border border-slate-700 shadow-xl mx-auto md:mx-0 object-cover" />
           <div class="flex-1 space-y-4 w-full">
             <div>
               <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -335,17 +342,17 @@
   </main>
 
   <!-- TRAILER MODAL -->
-  <div id="trailer-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+  <div id="trailer-modal" class="hidden fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4">
     <div class="relative w-full max-w-4xl aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700">
-      <button onclick="closeTrailer()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-bold">
+      <button type="button" onclick="closeTrailer()" aria-label="Close trailer" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-bold">
         <i class="fa-solid fa-xmark"></i>
       </button>
-      <iframe id="trailer-Modal-iframe" src="" class="w-full h-full border-0" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+      <iframe id="trailer-Modal-iframe" src="about:blank" title="Trailer" class="w-full h-full border-0" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
     </div>
   </div>
 
   <!-- MOBILE BOTTOM NAVIGATION BAR -->
-  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 glass-nav border-t border-slate-800/90 px-2 py-1.5 flex items-center justify-around">
+  <nav class="bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 glass-nav border-t border-slate-800/90 px-2 flex items-center justify-around">
     <button onclick="loadCategory('/', 'Latest Updates')" class="flex flex-col items-center py-1 px-3 text-red-400">
       <i class="fa-solid fa-house text-base"></i>
       <span class="text-[10px] font-bold mt-0.5">Home</span>
@@ -358,7 +365,7 @@
       <i class="fa-solid fa-tv text-base"></i>
       <span class="text-[10px] font-bold mt-0.5">Series</span>
     </button>
-    <button onclick="loadCategory('/genre/animation', 'Anime Zone')" class="flex flex-col items-center py-1 px-3 text-slate-400 hover:text-white">
+    <button onclick="loadCategory('/anime', 'Anime Zone')" class="flex flex-col items-center py-1 px-3 text-slate-400 hover:text-white">
       <i class="fa-solid fa-dragon text-base"></i>
       <span class="text-[10px] font-bold mt-0.5">Anime</span>
     </button>
@@ -368,91 +375,141 @@
     </button>
   </nav>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <!-- FRONTEND LOGIC -->
   <script src="./config.js"></script>
   <script>
+    /* ====================================================================
+       CONFIG
+       USE_NATIVE_FULLSCREEN
+         false -> player never calls the browser Fullscreen API. In landscape the player
+                  simply fills the whole screen (CSS). The phone's "To exit full screen..."
+                  system message is NOT shown. System bars stay visible in a normal browser tab,
+                  but are hidden when the app is installed (Add to Home screen, manifest = fullscreen).
+         true  -> real browser fullscreen (hides status/navigation bars even in a browser tab).
+                  Android/MIUI then shows its own "exit full screen" hint - a web page cannot hide it.
+       ==================================================================== */
+    const USE_NATIVE_FULLSCREEN = false;
+
     const API_BASE_URL = (
       window.MOVIES_API_BASE_URL ||
       (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
         ? location.origin
         : 'https://nmovies-backend.onrender.com')
     ).replace(/\/+$/, '');
+
+    // Folder the app lives in (works for /nmovies/, /nmovies/movie/<slug>, and a root deployment)
     const APP_BASE_PATH = (() => {
-      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return '/';
-      const firstSegment = location.pathname.match(/^\/[^/]+\/?/);
-      return firstSegment ? firstSegment[0].replace(/\/?$/, '/') : '/';
+      const p = location.pathname;
+      const idx = p.indexOf('/movie/');
+      if (idx >= 0) return p.slice(0, idx + 1);
+      if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) return p + '/';
+      return p.replace(/[^/]*$/, '');
     })();
 
-    // Block popups / new-tab ads / redirects opened from this page or its frames
-    (function () {
-      const nativeOpen = window.open;
-      window.open = function () { return null; };
-      window.addEventListener('beforeunload', function () {}, { passive: true });
+    // Manifest / icons are linked here so the path is right even on /nmovies/movie/<slug>
+    (function addAppLinks() {
+      const add = (rel, href, extra = {}) => {
+        const l = document.createElement('link');
+        l.rel = rel; l.href = href;
+        Object.entries(extra).forEach(([k, v]) => l.setAttribute(k, v));
+        document.head.appendChild(l);
+      };
+      add('manifest', `${APP_BASE_PATH}manifest.webmanifest`);
+      add('apple-touch-icon', `${APP_BASE_PATH}icon-192.png`);
+      add('icon', `${APP_BASE_PATH}icon-192.png`, { type: 'image/png' });
     })();
 
-    let currentState = {
-      path: '/',
-      title: 'Latest Updates',
-      page: 1,
-      totalPages: 1,
-      query: '',
-      currentItem: null
-    };
+    // Block popups / new-tab ads opened by this page's own scripts
+    window.open = function () { return null; };
 
-    // Watchlist Storage
+    const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#111622"/>' +
+      '<text x="50%" y="50%" fill="#475569" font-family="sans-serif" font-size="16" text-anchor="middle">No Poster</text></svg>'
+    );
+
+    const $ = (id) => document.getElementById(id);
+
+    let currentState = { path: '/', title: 'Latest Updates', page: 1, totalPages: 1, query: '', currentItem: null };
+    let gridToken = 0;     // ignore out-of-order grid responses
+    let detailsToken = 0;  // ignore out-of-order details responses
+
+    /* ---------------- helpers ---------------- */
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    // Only http(s) URLs are allowed (blocks javascript: / data: from scraped content)
+    function safeUrl(u) {
+      try {
+        const x = new URL(u, location.href);
+        return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : '';
+      } catch { return ''; }
+    }
+    const slugify = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+    let toastTimer;
+    function toast(message, ms = 3500) {
+      const el = $('toast');
+      el.textContent = message;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    /* ---------------- watchlist ---------------- */
     function getSavedItems() {
       try { return JSON.parse(localStorage.getItem('mnbd_saved') || '[]'); } catch { return []; }
     }
+    function setSavedItems(list) {
+      try { localStorage.setItem('mnbd_saved', JSON.stringify(list)); } catch { toast('Could not save (storage is blocked).'); }
+    }
     function updateSavedCounter() {
-      const el = document.getElementById('saved-count');
+      const el = $('saved-count');
       if (el) el.textContent = getSavedItems().length;
     }
 
-    // Create Movie Card HTML
+    /* ---------------- cards ---------------- */
     function createMovieCardHTML(item) {
-      const isOngoing = item.type.toUpperCase().includes('ONGOING');
-      const typeBg = isOngoing ? 'bg-emerald-600/95' : (item.type.toUpperCase().includes('SERIES') ? 'bg-blue-700/95' : 'bg-red-700/95');
+      const typeUp = String(item.type || 'MOVIE').toUpperCase();
+      const isOngoing = typeUp.includes('ONGOING');
+      const typeBg = isOngoing ? 'bg-emerald-600/95' : (typeUp.includes('SERIES') ? 'bg-blue-700/95' : 'bg-red-700/95');
 
       return `
-        <div onclick="openMovieDetails('${item.slug}')" class="movie-card group cursor-pointer flex flex-col rounded-xl overflow-hidden bg-[#111622] border border-slate-800/80 hover:border-red-500/60 relative select-none">
+        <div role="link" tabindex="0" data-open-slug="${esc(item.slug)}" class="movie-card group cursor-pointer flex flex-col rounded-xl overflow-hidden bg-[#111622] border border-slate-800/80 hover:border-red-500/60 relative select-none">
           <div class="relative w-full overflow-hidden bg-slate-950" style="aspect-ratio: 2/3;">
-            <img src="${item.poster}" alt="${item.title}" loading="lazy"
+            <img src="${esc(item.poster)}" alt="${esc(item.title)}" loading="lazy"
               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 ${item.isAdult ? 'blur-[2px] group-hover:blur-0' : ''}"
-              onerror="this.src='https://via.placeholder.com/300x450/111622/475569?text=No+Poster'" />
+              onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" />
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 opacity-85"></div>
 
-            <!-- Top Left Rating -->
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-1 z-10">
               <span class="flex items-center gap-1 bg-black/90 text-yellow-400 text-[9px] font-black px-1.5 py-0.5 rounded border border-white/10">
-                <i class="fa-solid fa-star text-[8px]"></i> ${item.rating}
+                <i class="fa-solid fa-star text-[8px]"></i> ${esc(item.rating)}
               </span>
             </div>
 
-            <!-- Top Right Quality -->
             <div class="absolute top-1.5 right-1.5 z-10">
               <span class="bg-gradient-to-r from-red-600 to-rose-600 text-[9px] px-1.5 py-0.5 rounded text-white font-black uppercase shadow">
-                ${item.quality}
+                ${esc(item.quality)}
               </span>
             </div>
 
-            <!-- Status Pill -->
             ${item.statusBadge ? `
               <div class="absolute bottom-7 left-1/2 -translate-x-1/2 bg-amber-500 text-black font-extrabold text-[9px] px-2 py-0.5 rounded-full shadow whitespace-nowrap z-10 max-w-[90%] truncate">
-                ${item.statusBadge}
-              </div>
-            ` : ''}
+                ${esc(item.statusBadge)}
+              </div>` : ''}
 
-            <!-- Bottom Left Audio -->
             <div class="absolute bottom-1.5 left-1.5 text-[9px] px-1.5 py-0.5 rounded text-white font-black uppercase z-10 bg-cyan-700/95 max-w-[48%] truncate">
-              ${item.audio}
+              ${esc(item.audio)}
             </div>
 
-            <!-- Bottom Right Type -->
             <div class="absolute bottom-1.5 right-1.5 text-white text-[9px] font-black px-1.5 py-0.5 rounded z-10 uppercase ${typeBg}">
-              ${item.type}
+              ${esc(item.type)}
             </div>
 
-            <!-- Hover Play Icon -->
             <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
               <div class="w-11 h-11 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform">
                 <i class="fa-solid fa-play text-sm ml-0.5"></i>
@@ -462,17 +519,18 @@
 
           <div class="flex flex-col items-center justify-center px-2 py-2 bg-slate-950/90 border-t border-slate-800/80 gap-1 min-h-[56px]">
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-semibold">
-              ${item.views ? `<span class="text-sky-400 font-bold"><i class="fa-regular fa-eye mr-0.5"></i>${item.views}</span>` : ''}
-              ${item.timeAgo ? `<span>• ${item.timeAgo}</span>` : ''}
+              ${item.views ? `<span class="text-sky-400 font-bold"><i class="fa-regular fa-eye mr-0.5"></i>${esc(item.views)}</span>` : ''}
+              ${item.timeAgo ? `<span>• ${esc(item.timeAgo)}</span>` : ''}
             </div>
             <h3 class="text-xs sm:text-[13px] font-bold text-slate-100 line-clamp-2 text-center leading-tight group-hover:text-red-400 transition-colors">
-              ${item.title} ${item.year ? `<span class="text-slate-400 font-normal">(${item.year})</span>` : ''}
+              ${esc(item.title)} ${item.year ? `<span class="text-slate-400 font-normal">(${esc(item.year)})</span>` : ''}
             </h3>
           </div>
         </div>
       `;
     }
 
+    /* ---------------- network ---------------- */
     // fetch with timeout + retry (Render free tier cold start can take ~30-60s)
     async function fetchJson(url, { timeout = 60000, retries = 1 } = {}) {
       let lastErr;
@@ -481,11 +539,11 @@
         const t = setTimeout(() => ctrl.abort(), timeout);
         try {
           const res = await fetch(url, { signal: ctrl.signal });
-          clearTimeout(t);
           return await res.json();
         } catch (e) {
-          clearTimeout(t);
           lastErr = e;
+        } finally {
+          clearTimeout(t);
         }
       }
       throw lastErr;
@@ -497,32 +555,29 @@
       return `${data.message || 'Server error'}${data.status ? ' (' + data.status + ')' : ''}`;
     }
 
-    // Load Movies Grid
+    /* ---------------- grid ---------------- */
     async function fetchGridData() {
+      const token = ++gridToken;
       closeDetailsView();
-      const grid = document.getElementById('movies-grid');
-      const loader = document.getElementById('grid-loader');
-      const paginationBar = document.getElementById('pagination-bar');
+      const grid = $('movies-grid');
+      const loader = $('grid-loader');
+      const paginationBar = $('pagination-bar');
 
-      document.getElementById('section-title').textContent = currentState.title;
-      document.getElementById('page-badge').textContent = `Page ${currentState.page}`;
+      $('section-title').textContent = currentState.title;
+      $('page-badge').textContent = `Page ${currentState.page}`;
 
       grid.innerHTML = '';
       loader.classList.remove('hidden');
       paginationBar.classList.add('hidden');
 
       try {
-        const params = new URLSearchParams({
-          path: currentState.path,
-          page: currentState.page,
-          q: currentState.query
-        });
+        const params = new URLSearchParams({ path: currentState.path, page: currentState.page, q: currentState.query });
         const data = await fetchJson(`${API_BASE_URL}/api/list?${params.toString()}`);
-
+        if (token !== gridToken) return;
         loader.classList.add('hidden');
 
         if (!data.success) {
-          grid.innerHTML = `<div class="col-span-full py-16 text-center text-red-400 font-bold">${describeApiError(data)}</div>`;
+          grid.innerHTML = `<div class="col-span-full py-16 text-center text-red-400 font-bold">${esc(describeApiError(data))}</div>`;
           return;
         }
         if (!data.items || data.items.length === 0) {
@@ -533,12 +588,13 @@
         grid.innerHTML = data.items.map(createMovieCardHTML).join('');
         currentState.totalPages = data.totalPages || 1;
 
-        document.getElementById('pagination-info').textContent = `${currentState.page} / ${currentState.totalPages}`;
-        document.getElementById('prev-btn').disabled = currentState.page <= 1;
-        document.getElementById('next-btn').disabled = currentState.page >= currentState.totalPages;
+        $('pagination-info').textContent = `${currentState.page} / ${currentState.totalPages}`;
+        $('prev-btn').disabled = currentState.page <= 1;
+        $('next-btn').disabled = currentState.page >= currentState.totalPages;
         paginationBar.classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (err) {
+      } catch {
+        if (token !== gridToken) return;
         loader.classList.add('hidden');
         grid.innerHTML = `<div class="col-span-full py-16 text-center text-red-400 font-bold">Error connecting to server. It may be waking up, please retry in a few seconds.</div>`;
       }
@@ -550,20 +606,17 @@
       currentState.title = title;
       currentState.page = 1;
       currentState.query = '';
-      document.getElementById('search-input').value = '';
+      $('search-input').value = '';
       fetchGridData();
     }
 
     function leaveMovieRoute() {
-      document.body.classList.remove('player-landscape-active');
-      if (getMovieSlugFromUrl()) {
-        history.pushState(null, '', APP_BASE_PATH);
-      }
+      if (getMovieSlugFromUrl()) history.pushState(null, '', APP_BASE_PATH);
     }
 
     function handleSearchSubmit(e) {
       e.preventDefault();
-      const q = document.getElementById('search-input').value.trim();
+      const q = $('search-input').value.trim();
       if (!q) return;
       leaveMovieRoute();
       currentState.path = '/search';
@@ -580,154 +633,134 @@
       fetchGridData();
     }
 
-    // Open Single Movie / Series Details
+    /* ---------------- details ---------------- */
     async function openMovieDetails(slug, options = {}) {
+      const token = ++detailsToken;
+      gridToken++; // cancel any pending grid request
+
       if (options.updateUrl !== false) {
-        history.pushState(
-          { nmoviesMovieSlug: slug },
-          '',
-          `${APP_BASE_PATH}movie/${encodeURIComponent(slug)}`
-        );
+        history.pushState({ nmoviesMovieSlug: slug }, '', `${APP_BASE_PATH}movie/${encodeURIComponent(slug)}`);
       }
 
-      document.getElementById('grid-view').classList.add('hidden');
-      document.getElementById('category-pills-bar').classList.add('hidden');
-      document.getElementById('details-view').classList.remove('hidden');
-      document.getElementById('details-loader').classList.remove('hidden');
-      document.getElementById('details-content').classList.add('hidden');
+      $('grid-view').classList.add('hidden');
+      $('category-pills-bar').classList.add('hidden');
+      $('details-view').classList.remove('hidden');
+      $('details-loader').classList.remove('hidden');
+      $('details-content').classList.add('hidden');
 
-      // Reset player
-      document.body.classList.remove('player-landscape-active');
-      document.getElementById('video-iframe').src = '';
-      document.getElementById('player-placeholder').classList.remove('hidden');
+      stopPlayer();
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
       try {
         const json = await fetchJson(`${API_BASE_URL}/api/details/${encodeURIComponent(slug)}`);
-        document.getElementById('details-loader').classList.add('hidden');
+        if (token !== detailsToken) return;
+        $('details-loader').classList.add('hidden');
 
         if (!json.success) {
-          alert('Could not load details: ' + describeApiError(json));
-          closeDetailsView();
+          failDetails(`Could not load details: ${describeApiError(json)}`);
           return;
         }
 
         const d = json.data;
         currentState.currentItem = d;
-        document.getElementById('details-content').classList.remove('hidden');
+        $('details-content').classList.remove('hidden');
 
-        // Populate Metadata
-        document.getElementById('detail-title').textContent = d.title;
-        document.getElementById('detail-poster').src = d.poster;
-        document.getElementById('detail-quality').textContent = d.quality || 'HD';
-        document.getElementById('detail-year').textContent = d.year || 'N/A';
-        document.getElementById('detail-rating').innerHTML = `<i class="fa-solid fa-star text-[10px]"></i> ${d.rating}`;
-        document.getElementById('detail-views').textContent = `${d.views} views`;
-        document.getElementById('detail-synopsis').textContent = d.synopsis || 'No description available.';
-        document.getElementById('detail-cast').textContent = d.cast.length ? d.cast.join(', ') : 'N/A';
-        document.getElementById('detail-languages').textContent = d.languages.length ? d.languages.join(', ') : 'Dual Audio / Multi';
+        const cast = Array.isArray(d.cast) ? d.cast : [];
+        const languages = Array.isArray(d.languages) ? d.languages : [];
+        const genres = Array.isArray(d.genres) ? d.genres : [];
 
-        // Genres
-        document.getElementById('detail-genres').innerHTML = d.genres.map(g =>
-          `<button onclick="loadCategory('/genre/${g.toLowerCase()}', '${g} Movies')" class="bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1 rounded-lg transition-colors">${g}</button>`
+        $('detail-title').textContent = d.title;
+        $('detail-poster').src = safeUrl(d.poster) || PLACEHOLDER_IMG;
+        $('detail-quality').textContent = d.quality || 'HD';
+        $('detail-year').textContent = d.year || 'N/A';
+        $('detail-rating').innerHTML = `<i class="fa-solid fa-star text-[10px]"></i> ${esc(d.rating)}`;
+        $('detail-views').textContent = `${d.views} views`;
+        $('detail-synopsis').textContent = d.synopsis || 'No description available.';
+        $('detail-cast').textContent = cast.length ? cast.join(', ') : 'N/A';
+        $('detail-languages').textContent = languages.length ? languages.join(', ') : 'Dual Audio / Multi';
+
+        $('detail-genres').innerHTML = genres.map((g) =>
+          `<button type="button" data-genre="${esc(slugify(g))}" data-genre-name="${esc(g)}" class="bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1 rounded-lg transition-colors">${esc(g)}</button>`
         ).join('');
 
-        // Trailer button
-        const trailerBtn = document.getElementById('trailer-btn');
-        if (d.trailerUrl) {
-          trailerBtn.classList.remove('hidden');
-        } else {
-          trailerBtn.classList.add('hidden');
-        }
+        $('trailer-btn').classList.toggle('hidden', !d.trailerUrl);
 
-        // Episodes (for Series)
-        const epSection = document.getElementById('episodes-section');
-        const epGrid = document.getElementById('episodes-grid');
+        // Episodes (series)
+        const epSection = $('episodes-section');
         if (d.episodes && d.episodes.length > 0) {
           epSection.classList.remove('hidden');
-          epGrid.innerHTML = d.episodes.map((ep, idx) => `
-            <button onclick="playEmbedUrl('${ep.embedUrl}', '${ep.name}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-600 text-white text-xs font-bold border border-slate-700 truncate transition-all">
-              ${ep.name || `Ep ${idx + 1}`}
-            </button>
-          `).join('');
+          $('episodes-grid').innerHTML = d.episodes.map((ep, idx) => {
+            const name = ep.name || `Ep ${idx + 1}`;
+            return `<button type="button" data-play-url="${esc(ep.embedUrl)}" data-play-label="${esc(`${d.title} - ${name}`)}" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-600 text-white text-xs font-bold border border-slate-700 truncate transition-all">${esc(name)}</button>`;
+          }).join('');
         } else {
           epSection.classList.add('hidden');
         }
 
-        // Download & Stream Links
-        const dlContainer = document.getElementById('download-links-container');
+        // Download & stream links
+        const dl = $('download-links-container');
         if (d.links && d.links.length > 0) {
-          dlContainer.innerHTML = d.links.map(l => `
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
-              <div>
-                <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase">${l.quality}</span>
-                <p class="text-xs font-bold text-slate-200 mt-1">${l.name || `Server (${l.quality})`}</p>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button onclick="playEmbedUrl('${l.embedUrl}', '${d.title} (${l.quality})')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-extrabold border border-slate-700">
-                  <i class="fa-solid fa-play mr-1"></i> Play
-                </button>
-                <a href="${l.link}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold no-underline shadow">
-                  <i class="fa-solid fa-download mr-1"></i> Download
-                </a>
-              </div>
-            </div>
-          `).join('');
+          dl.innerHTML = d.links.map((l) => {
+            const embed = safeUrl(l.embedUrl);
+            const href = safeUrl(l.link);
+            return `
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase">${esc(l.quality)}</span>
+                  ${l.size ? `<span class="ml-1 text-[10px] font-bold text-slate-400">${esc(l.size)}</span>` : ''}
+                  <p class="text-xs font-bold text-slate-200 mt-1 truncate">${esc(l.name && l.name !== l.quality ? l.name : `Server (${l.quality})`)}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${embed ? `<button type="button" data-play-url="${esc(embed)}" data-play-label="${esc(`${d.title} (${l.quality})`)}" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-extrabold border border-slate-700"><i class="fa-solid fa-play mr-1"></i> Play</button>` : ''}
+                  ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold no-underline shadow"><i class="fa-solid fa-download mr-1"></i> Download</a>` : ''}
+                </div>
+              </div>`;
+          }).join('');
         } else {
-          dlContainer.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-4">Direct links are being updated.</div>`;
+          dl.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-4">Direct links are being updated.</div>`;
         }
 
         // Screenshots
-        const scSection = document.getElementById('screenshots-section');
-        if (d.screenshots && d.screenshots.length > 0) {
+        const scSection = $('screenshots-section');
+        const shots = (d.screenshots || []).map(safeUrl).filter(Boolean);
+        if (shots.length) {
           scSection.classList.remove('hidden');
-          document.getElementById('screenshots-grid').innerHTML = d.screenshots.map(src =>
-            `<a href="${src}" target="_blank"><img src="${src}" class="w-full h-36 sm:h-44 object-cover rounded-xl border border-slate-800 hover:scale-[1.02] transition-transform" loading="lazy" /></a>`
+          $('screenshots-grid').innerHTML = shots.map((src) =>
+            `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer"><img src="${esc(src)}" alt="Screenshot" class="w-full h-36 sm:h-44 object-cover rounded-xl border border-slate-800 hover:scale-[1.02] transition-transform" loading="lazy" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" /></a>`
           ).join('');
         } else {
           scSection.classList.add('hidden');
         }
 
-        // Similar Movies
-        const simSection = document.getElementById('similar-section');
+        // Similar
+        const simSection = $('similar-section');
         if (d.similar && d.similar.length > 0) {
           simSection.classList.remove('hidden');
-          document.getElementById('similar-grid').innerHTML = d.similar.slice(0, 6).map(createMovieCardHTML).join('');
+          $('similar-grid').innerHTML = d.similar.slice(0, 6).map(createMovieCardHTML).join('');
         } else {
           simSection.classList.add('hidden');
         }
 
         syncSaveButtonState();
-      } catch (err) {
-        document.getElementById('details-loader').classList.add('hidden');
-        alert('Error loading details.');
+      } catch {
+        if (token !== detailsToken) return;
+        $('details-loader').classList.add('hidden');
+        failDetails('Error loading details. Please try again.');
       }
     }
 
-    function startPrimaryStream() {
-      const d = currentState.currentItem;
-      if (!d || !d.primaryStreamUrl) {
-        alert('No stream link found for this title. Please use the download links below.');
-        return;
-      }
-      playEmbedUrl(d.primaryStreamUrl, d.title);
-    }
-
-    function playEmbedUrl(url, label) {
-      if (!url) return;
-      document.getElementById('player-placeholder').classList.add('hidden');
-      document.getElementById('video-iframe').src = url;
-      document.body.classList.add('player-landscape-active');
-      document.getElementById('player-heading').textContent = `Playing: ${label}`;
-      document.getElementById('player-wrapper').scrollIntoView({ behavior: 'smooth' });
+    function failDetails(message) {
+      toast(message, 4500);
+      history.replaceState(null, '', APP_BASE_PATH);
+      fetchGridData();
     }
 
     function closeDetailsView() {
-      document.body.classList.remove('player-landscape-active');
-      document.getElementById('video-iframe').src = '';
-      document.getElementById('details-view').classList.add('hidden');
-      document.getElementById('grid-view').classList.remove('hidden');
-      document.getElementById('category-pills-bar').classList.remove('hidden');
+      detailsToken++;
+      stopPlayer();
+      $('details-view').classList.add('hidden');
+      $('grid-view').classList.remove('hidden');
+      $('category-pills-bar').classList.remove('hidden');
     }
 
     function goBackToBrowse() {
@@ -735,87 +768,161 @@
         history.back();
         return;
       }
-
       history.replaceState(null, '', APP_BASE_PATH);
       fetchGridData();
     }
 
-    function getMovieSlugFromUrl() {
-      const redirectPath = new URLSearchParams(location.search).get('route');
-      if (redirectPath) {
-        const redirectUrl = new URL(redirectPath, location.origin);
-        if (redirectUrl.origin === location.origin && redirectUrl.pathname.startsWith(APP_BASE_PATH)) {
-          history.replaceState(null, '', `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`);
+    /* ---------------- player (embed + landscape / full screen) ---------------- */
+    let playerActive = false;   // a stream is loaded in the iframe
+    let manualFill = false;     // user pressed the full-screen button (non-native mode)
+
+    const landscapePhone = () =>
+      window.matchMedia('(orientation: landscape) and (max-height: 540px) and (pointer: coarse)').matches;
+    const nativeFsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
+    function lockLandscape() {
+      try { const p = screen.orientation && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch {}
+    }
+    function unlockOrientation() {
+      try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch {}
+    }
+
+    // Single place that decides whether the player fills the screen
+    function updatePlayerLayout() {
+      const wrapper = $('player-wrapper');
+      if (!wrapper) return;
+      const native = !!nativeFsElement();
+      const fill = playerActive && (landscapePhone() || manualFill || native);
+      wrapper.classList.toggle('fs-fill', fill);
+      document.body.classList.toggle('player-fill', fill);
+
+      const float = $('player-fs-float');
+      if (float) float.classList.toggle('is-visible', fill && (manualFill || native));
+      const icon = $('player-fs-icon');
+      if (icon) icon.className = (manualFill || native) ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+    }
+
+    function playEmbedUrl(url, label) {
+      const safe = safeUrl(url);
+      if (!safe) { toast('Stream link is not available. Please try another server.'); return; }
+      $('player-placeholder').classList.add('hidden');
+      $('video-iframe').src = safe;
+      $('player-heading').textContent = `Playing: ${label}`;
+      playerActive = true;
+      updatePlayerLayout();
+      if (!landscapePhone()) $('player-wrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function startPrimaryStream() {
+      const d = currentState.currentItem;
+      if (!d || !d.primaryStreamUrl) {
+        toast('No stream link found for this title. Please use the download links below.');
+        return;
+      }
+      playEmbedUrl(d.primaryStreamUrl, d.title);
+    }
+
+    function stopPlayer() {
+      const frame = $('video-iframe');
+      if (frame) frame.src = 'about:blank';
+      playerActive = false;
+      manualFill = false;
+      if (nativeFsElement()) exitNativeFullscreen();
+      unlockOrientation();
+      const ph = $('player-placeholder');
+      if (ph) ph.classList.remove('hidden');
+      const heading = $('player-heading');
+      if (heading) heading.textContent = 'Stream Player';
+      updatePlayerLayout();
+    }
+
+    function exitNativeFullscreen() {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
+    }
+
+    async function togglePlayerFullscreen() {
+      if (!playerActive) {
+        startPrimaryStream();
+        if (!playerActive) return;
+      }
+      if (nativeFsElement()) { exitNativeFullscreen(); return; }
+      if (manualFill) { manualFill = false; updatePlayerLayout(); unlockOrientation(); return; }
+
+      if (USE_NATIVE_FULLSCREEN) {
+        const w = $('player-wrapper');
+        const req = w.requestFullscreen || w.webkitRequestFullscreen;
+        if (req) {
+          try { await req.call(w, { navigationUI: 'hide' }); lockLandscape(); return; } catch { /* fall back below */ }
         }
       }
+      manualFill = true;
+      updatePlayerLayout();
+      lockLandscape();
+    }
 
-      const pathMatch = location.pathname.match(new RegExp(`^${APP_BASE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}movie/([^/]+)/?$`));
-      const hashMatch = location.hash.match(/^#\/movie\/(.+)$/);
-      const match = pathMatch || hashMatch;
-      if (!match) return null;
+    // Without native fullscreen the embedded player must not request it either (that is what triggers the system hint)
+    (function configurePlayerFrame() {
+      const frame = $('video-iframe');
+      if (!USE_NATIVE_FULLSCREEN) {
+        frame.removeAttribute('allowfullscreen');
+        frame.setAttribute('allow', 'autoplay; picture-in-picture; encrypted-media');
+      }
+    })();
 
+    window.addEventListener('resize', updatePlayerLayout);
+    window.addEventListener('orientationchange', () => setTimeout(updatePlayerLayout, 120));
+    window.matchMedia('(orientation: landscape)').addEventListener?.('change', updatePlayerLayout);
+    document.addEventListener('fullscreenchange', () => { if (!nativeFsElement() && !manualFill) unlockOrientation(); updatePlayerLayout(); });
+    document.addEventListener('webkitfullscreenchange', updatePlayerLayout);
+
+    /* ---------------- trailer ---------------- */
+    function youtubeEmbedUrl(raw) {
       try {
-        return decodeURIComponent(match[1]);
-      } catch {
-        return null;
-      }
+        const u = new URL(raw);
+        let id = '';
+        if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1);
+        else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
+        else id = u.searchParams.get('v') || '';
+        return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0&autoplay=1` : '';
+      } catch { return ''; }
     }
-
-    function handleLocationChange() {
-      const slug = getMovieSlugFromUrl();
-      if (slug) {
-        openMovieDetails(slug, { updateUrl: false });
-      } else {
-        fetchGridData();
-      }
-    }
-
-    // Trailer Modal
     function openTrailer() {
       const d = currentState.currentItem;
-      if (!d || !d.trailerUrl) return;
-      let embed = d.trailerUrl.replace('watch?v=', 'embed/');
-      document.getElementById('trailer-Modal-iframe').src = embed;
-      document.getElementById('trailer-modal').classList.remove('hidden');
+      const embed = d && d.trailerUrl ? youtubeEmbedUrl(d.trailerUrl) : '';
+      if (!embed) { toast('Trailer is not available.'); return; }
+      $('trailer-Modal-iframe').src = embed;
+      $('trailer-modal').classList.remove('hidden');
     }
     function closeTrailer() {
-      document.getElementById('trailer-Modal-iframe').src = '';
-      document.getElementById('trailer-modal').classList.add('hidden');
+      $('trailer-Modal-iframe').src = 'about:blank';
+      $('trailer-modal').classList.add('hidden');
     }
 
-    // Local Watchlist Save/Remove
+    /* ---------------- watchlist actions ---------------- */
     function toggleSaveCurrentItem() {
       const d = currentState.currentItem;
       if (!d) return;
       let list = getSavedItems();
-      const exists = list.some(i => i.slug === d.slug);
-      if (exists) {
-        list = list.filter(i => i.slug !== d.slug);
+      if (list.some((i) => i.slug === d.slug)) {
+        list = list.filter((i) => i.slug !== d.slug);
       } else {
         list.unshift({
-          slug: d.slug,
-          title: d.title,
-          year: d.year,
-          poster: d.poster,
-          rating: d.rating,
-          quality: d.quality,
-          audio: d.languages[0] || 'Audio',
-          type: d.isSeries ? 'SERIES' : 'MOVIE',
-          statusBadge: '',
-          views: d.views,
-          timeAgo: 'Saved'
+          slug: d.slug, title: d.title, year: d.year, poster: d.poster, rating: d.rating, quality: d.quality,
+          audio: (d.languages && d.languages[0]) || 'Audio', type: d.isSeries ? 'SERIES' : 'MOVIE',
+          statusBadge: '', views: d.views, timeAgo: 'Saved'
         });
       }
-      localStorage.setItem('mnbd_saved', JSON.stringify(list));
+      setSavedItems(list);
       updateSavedCounter();
       syncSaveButtonState();
     }
 
     function syncSaveButtonState() {
       const d = currentState.currentItem;
-      const btn = document.getElementById('save-item-btn');
+      const btn = $('save-item-btn');
       if (!d || !btn) return;
-      const exists = getSavedItems().some(i => i.slug === d.slug);
+      const exists = getSavedItems().some((i) => i.slug === d.slug);
       btn.innerHTML = exists
         ? `<i class="fa-solid fa-bookmark text-amber-400"></i> <span class="text-amber-400">Saved</span>`
         : `<i class="fa-regular fa-bookmark"></i> <span>Save</span>`;
@@ -823,34 +930,91 @@
 
     function showSavedWatchlist() {
       leaveMovieRoute();
+      gridToken++;
       closeDetailsView();
       const items = getSavedItems();
-      document.getElementById('section-title').textContent = 'My Saved Watchlist';
-      document.getElementById('page-badge').textContent = `${items.length} Items`;
-      document.getElementById('pagination-bar').classList.add('hidden');
+      $('section-title').textContent = 'My Saved Watchlist';
+      $('page-badge').textContent = `${items.length} Items`;
+      $('pagination-bar').classList.add('hidden');
+      $('grid-loader').classList.add('hidden');
 
-      const grid = document.getElementById('movies-grid');
-      if (items.length === 0) {
-        grid.innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 font-bold">Your watchlist is empty. Click "Save" on any movie to bookmark it!</div>`;
-      } else {
-        grid.innerHTML = items.map(createMovieCardHTML).join('');
-      }
+      const grid = $('movies-grid');
+      grid.innerHTML = items.length === 0
+        ? `<div class="col-span-full py-16 text-center text-slate-400 font-bold">Your watchlist is empty. Click "Save" on any movie to bookmark it!</div>`
+        : items.map(createMovieCardHTML).join('');
     }
 
-    // Initialize on Load
+    /* ---------------- routing ---------------- */
+    // GitHub Pages 404.html redirects deep links to /<app>/?route=<original path>
+    function normalizeRouteParam() {
+      try {
+        const route = new URLSearchParams(location.search).get('route');
+        if (!route) return;
+        const u = new URL(route, location.origin);
+        if (u.origin === location.origin && u.pathname.startsWith(APP_BASE_PATH)) {
+          history.replaceState(history.state, '', `${u.pathname}${u.search}${u.hash}`);
+        }
+      } catch {}
+    }
+
+    function getMovieSlugFromUrl() {
+      const base = APP_BASE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match =
+        location.pathname.match(new RegExp(`^${base}movie/([^/]+)/?$`)) ||
+        location.hash.match(/^#\/movie\/(.+)$/);
+      if (!match) return null;
+      try { return decodeURIComponent(match[1]); } catch { return null; }
+    }
+
+    function handleLocationChange() {
+      const slug = getMovieSlugFromUrl();
+      if (slug) openMovieDetails(slug, { updateUrl: false });
+      else fetchGridData();
+    }
+
+    /* ---------------- global events ---------------- */
+    document.addEventListener('click', (e) => {
+      const open = e.target.closest('[data-open-slug]');
+      if (open) { openMovieDetails(open.dataset.openSlug); return; }
+      const play = e.target.closest('[data-play-url]');
+      if (play) { playEmbedUrl(play.dataset.playUrl, play.dataset.playLabel || ''); return; }
+      const genre = e.target.closest('[data-genre]');
+      if (genre) { loadCategory(`/genre/${genre.dataset.genre}`, `${genre.dataset.genreName} Movies`); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-open-slug]')) {
+        e.preventDefault();
+        e.target.click();
+      }
+      if (e.key === 'Escape') {
+        if (!$('trailer-modal').classList.contains('hidden')) closeTrailer();
+        else if (manualFill) togglePlayerFullscreen();
+      }
+    });
+    $('trailer-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeTrailer(); });
+    window.addEventListener('popstate', handleLocationChange);
+
+    /* ---------------- init ---------------- */
     window.addEventListener('DOMContentLoaded', () => {
+      $('grid-loader').innerHTML = Array.from({ length: 12 }, () => `
+        <div class="rounded-xl bg-slate-900/60 border border-slate-800/60 overflow-hidden animate-pulse">
+          <div class="w-full bg-slate-800/80" style="aspect-ratio: 2/3;"></div>
+          <div class="p-3 space-y-2">
+            <div class="h-3 bg-slate-800 rounded w-3/4 mx-auto"></div>
+            <div class="h-2 bg-slate-800 rounded w-1/2 mx-auto"></div>
+          </div>
+        </div>`).join('');
+
       updateSavedCounter();
+      normalizeRouteParam();
       const slug = getMovieSlugFromUrl();
       if (slug) {
-        if (!location.pathname.match(new RegExp(`^${APP_BASE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}movie/[^/]+/?$`))) {
-          history.replaceState(null, '', `${APP_BASE_PATH}movie/${encodeURIComponent(slug)}`);
-        }
+        history.replaceState(history.state, '', `${APP_BASE_PATH}movie/${encodeURIComponent(slug)}`);
         openMovieDetails(slug, { updateUrl: false });
       } else {
         fetchGridData();
       }
     });
-    window.addEventListener('popstate', handleLocationChange);
   </script>
 </body>
 </html>
