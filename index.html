@@ -49,23 +49,15 @@
     .app-header { padding-top: env(safe-area-inset-top); }
     .bottom-nav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
 
-    /* Player: fills the whole screen in landscape (phones) or when the user taps Full Screen */
+    /* Player: on phones in landscape the player fills the whole screen.
+       Full screen itself is handled by the embedded player's own button (iframe allowfullscreen). */
     .player-wrapper.fs-fill {
       position: fixed; inset: 0; z-index: 60; width: 100%; height: 100vh; height: 100dvh;
       margin: 0; border: 0; border-radius: 0; background: #000; box-shadow: none;
-      display: flex; flex-direction: column;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
-    .player-wrapper.fs-fill .player-bar { display: none; }
-    .player-wrapper.fs-fill .player-stage { flex: 1 1 auto; aspect-ratio: auto; height: auto; min-height: 0; }
+    .player-wrapper.fs-fill .player-stage { aspect-ratio: auto; height: 100%; }
     body.player-fill { overflow: hidden; overscroll-behavior: none; }
-    .player-fs-float {
-      display: none; position: absolute; top: 10px; left: 10px; z-index: 5; width: 38px; height: 38px;
-      align-items: center; justify-content: center; border-radius: 9999px; color: #fff;
-      background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .25); opacity: .65;
-    }
-    .player-fs-float.is-visible { display: flex; }
-    .player-fs-float:active { opacity: 1; }
 
     /* Toast */
     .toast {
@@ -231,23 +223,10 @@
         
         <!-- VIDEO PLAYER BOX -->
         <div id="player-wrapper" class="player-wrapper rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
-          <div class="player-bar bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping shrink-0"></span>
-              <span id="player-heading" class="text-xs sm:text-sm font-extrabold text-white truncate">Stream Player</span>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-              <span class="hidden md:inline text-[11px] text-slate-400 font-semibold">Select server/episode below if stream fails</span>
-              <button type="button" onclick="togglePlayerFullscreen()" aria-label="Full screen"
-                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold border border-slate-700 flex items-center gap-1.5 transition-colors">
-                <i class="fa-solid fa-expand"></i><span class="hidden sm:inline">Full Screen</span>
-              </button>
-            </div>
-          </div>
           <div class="player-stage relative aspect-video w-full bg-slate-950">
-            <iframe id="video-iframe" src="about:blank" title="Video Player" class="w-full h-full border-0" allowfullscreen referrerpolicy="no-referrer"
+            <iframe id="video-iframe" src="about:blank" title="Video Player" class="absolute inset-0 w-full h-full border-0" allowfullscreen webkitallowfullscreen mozallowfullscreen referrerpolicy="no-referrer"
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock"
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock"></iframe>
             <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-center p-4">
               <button type="button" onclick="startPrimaryStream()" aria-label="Start streaming" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_35px_rgba(229,9,20,0.7)] cursor-pointer transition-transform hover:scale-110 mb-3">
                 <i class="fa-solid fa-play text-2xl ml-1"></i>
@@ -255,9 +234,6 @@
               <h3 class="text-white font-black text-base sm:text-lg">Click to Start Streaming</h3>
               <p class="text-slate-400 text-xs mt-1">Direct Embed Player</p>
             </div>
-            <button id="player-fs-float" type="button" class="player-fs-float" onclick="togglePlayerFullscreen()" aria-label="Exit full screen">
-              <i id="player-fs-icon" class="fa-solid fa-compress"></i>
-            </button>
           </div>
         </div>
 
@@ -380,18 +356,6 @@
   <!-- FRONTEND LOGIC -->
   <script src="./config.js"></script>
   <script>
-    /* ====================================================================
-       CONFIG
-       USE_NATIVE_FULLSCREEN
-         false -> player never calls the browser Fullscreen API. In landscape the player
-                  simply fills the whole screen (CSS). The phone's "To exit full screen..."
-                  system message is NOT shown. System bars stay visible in a normal browser tab,
-                  but are hidden when the app is installed (Add to Home screen, manifest = fullscreen).
-         true  -> real browser fullscreen (hides status/navigation bars even in a browser tab).
-                  Android/MIUI then shows its own "exit full screen" hint - a web page cannot hide it.
-       ==================================================================== */
-    const USE_NATIVE_FULLSCREEN = false;
-
     const API_BASE_URL = (
       window.MOVIES_API_BASE_URL ||
       (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
@@ -772,42 +736,27 @@
       fetchGridData();
     }
 
-    /* ---------------- player (embed + landscape / full screen) ---------------- */
+    /* ---------------- player (embed + landscape) ---------------- */
+    // Full screen is done by the embedded player's own button (the iframe has allowfullscreen),
+    // so it works the same on mobile and desktop. Phones in landscape get a full-screen-sized player.
     let playerActive = false;   // a stream is loaded in the iframe
-    let manualFill = false;     // user pressed the full-screen button (non-native mode)
 
     const landscapePhone = () =>
       window.matchMedia('(orientation: landscape) and (max-height: 540px) and (pointer: coarse)').matches;
-    const nativeFsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 
-    function lockLandscape() {
-      try { const p = screen.orientation && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch {}
-    }
-    function unlockOrientation() {
-      try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch {}
-    }
-
-    // Single place that decides whether the player fills the screen
     function updatePlayerLayout() {
       const wrapper = $('player-wrapper');
       if (!wrapper) return;
-      const native = !!nativeFsElement();
-      const fill = playerActive && (landscapePhone() || manualFill || native);
+      const fill = playerActive && landscapePhone();
       wrapper.classList.toggle('fs-fill', fill);
       document.body.classList.toggle('player-fill', fill);
-
-      const float = $('player-fs-float');
-      if (float) float.classList.toggle('is-visible', fill && (manualFill || native));
-      const icon = $('player-fs-icon');
-      if (icon) icon.className = (manualFill || native) ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
     }
 
-    function playEmbedUrl(url, label) {
+    function playEmbedUrl(url) {
       const safe = safeUrl(url);
       if (!safe) { toast('Stream link is not available. Please try another server.'); return; }
       $('player-placeholder').classList.add('hidden');
       $('video-iframe').src = safe;
-      $('player-heading').textContent = `Playing: ${label}`;
       playerActive = true;
       updatePlayerLayout();
       if (!landscapePhone()) $('player-wrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -819,62 +768,21 @@
         toast('No stream link found for this title. Please use the download links below.');
         return;
       }
-      playEmbedUrl(d.primaryStreamUrl, d.title);
+      playEmbedUrl(d.primaryStreamUrl);
     }
 
     function stopPlayer() {
       const frame = $('video-iframe');
       if (frame) frame.src = 'about:blank';
       playerActive = false;
-      manualFill = false;
-      if (nativeFsElement()) exitNativeFullscreen();
-      unlockOrientation();
       const ph = $('player-placeholder');
       if (ph) ph.classList.remove('hidden');
-      const heading = $('player-heading');
-      if (heading) heading.textContent = 'Stream Player';
       updatePlayerLayout();
     }
-
-    function exitNativeFullscreen() {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
-    }
-
-    async function togglePlayerFullscreen() {
-      if (!playerActive) {
-        startPrimaryStream();
-        if (!playerActive) return;
-      }
-      if (nativeFsElement()) { exitNativeFullscreen(); return; }
-      if (manualFill) { manualFill = false; updatePlayerLayout(); unlockOrientation(); return; }
-
-      if (USE_NATIVE_FULLSCREEN) {
-        const w = $('player-wrapper');
-        const req = w.requestFullscreen || w.webkitRequestFullscreen;
-        if (req) {
-          try { await req.call(w, { navigationUI: 'hide' }); lockLandscape(); return; } catch { /* fall back below */ }
-        }
-      }
-      manualFill = true;
-      updatePlayerLayout();
-      lockLandscape();
-    }
-
-    // Without native fullscreen the embedded player must not request it either (that is what triggers the system hint)
-    (function configurePlayerFrame() {
-      const frame = $('video-iframe');
-      if (!USE_NATIVE_FULLSCREEN) {
-        frame.removeAttribute('allowfullscreen');
-        frame.setAttribute('allow', 'autoplay; picture-in-picture; encrypted-media');
-      }
-    })();
 
     window.addEventListener('resize', updatePlayerLayout);
     window.addEventListener('orientationchange', () => setTimeout(updatePlayerLayout, 120));
     window.matchMedia('(orientation: landscape)').addEventListener?.('change', updatePlayerLayout);
-    document.addEventListener('fullscreenchange', () => { if (!nativeFsElement() && !manualFill) unlockOrientation(); updatePlayerLayout(); });
-    document.addEventListener('webkitfullscreenchange', updatePlayerLayout);
 
     /* ---------------- trailer ---------------- */
     function youtubeEmbedUrl(raw) {
@@ -977,7 +885,7 @@
       const open = e.target.closest('[data-open-slug]');
       if (open) { openMovieDetails(open.dataset.openSlug); return; }
       const play = e.target.closest('[data-play-url]');
-      if (play) { playEmbedUrl(play.dataset.playUrl, play.dataset.playLabel || ''); return; }
+      if (play) { playEmbedUrl(play.dataset.playUrl); return; }
       const genre = e.target.closest('[data-genre]');
       if (genre) { loadCategory(`/genre/${genre.dataset.genre}`, `${genre.dataset.genreName} Movies`); }
     });
@@ -988,7 +896,6 @@
       }
       if (e.key === 'Escape') {
         if (!$('trailer-modal').classList.contains('hidden')) closeTrailer();
-        else if (manualFill) togglePlayerFullscreen();
       }
     });
     $('trailer-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeTrailer(); });
