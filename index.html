@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#05070c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
   <title>N.Movies</title>
   <link rel="icon" type="image/png" href="logo.png">
 
@@ -35,6 +39,67 @@
     .movie-card:hover { transform: translateY(-4px) scale(1.02); }
     .glass-nav { background: rgba(10, 13, 20, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
     .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    html { -webkit-tap-highlight-color: transparent; }
+    body { min-height: 100vh; min-height: 100dvh; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .animate-fadeIn { animation: fadeIn .3s ease both; }
+
+    /* Floating controls shown only while the landscape player is active */
+    #player-controls { display: none; }
+
+    /* ===== Landscape player: fill the whole screen ===== */
+    @media (orientation: landscape) and (max-height: 560px) {
+      html.player-landscape-active, body.player-landscape-active {
+        height: 100%; overflow: hidden; overscroll-behavior: none; padding: 0 !important;
+      }
+      body.player-landscape-active > header,
+      body.player-landscape-active > nav,
+      body.player-landscape-active #trailer-modal { display: none !important; }
+      body.player-landscape-active > main {
+        position: fixed; inset: 0; z-index: 9999; width: 100%; max-width: none;
+        height: 100%; margin: 0; padding: 0; overflow: hidden; background: #000;
+      }
+      body.player-landscape-active > main > :not(#details-view),
+      body.player-landscape-active #details-view > :not(#details-content),
+      body.player-landscape-active #details-content > :not(#player-wrapper) {
+        display: none !important;
+      }
+      body.player-landscape-active #details-view,
+      body.player-landscape-active #details-content,
+      body.player-landscape-active #player-wrapper {
+        display: block !important; width: 100%; max-width: none; height: 100%;
+        margin: 0; padding: 0; overflow: hidden;
+      }
+      body.player-landscape-active #player-wrapper {
+        position: relative; border: 0; border-radius: 0; box-shadow: none;
+      }
+      body.player-landscape-active #player-wrapper > div:first-child { display: none; }
+      body.player-landscape-active #player-wrapper > .aspect-video {
+        position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto;
+      }
+      body.player-landscape-active #video-iframe {
+        position: absolute; inset: 0; width: 100%; height: 100%; background: #000;
+      }
+      /* floating exit / fullscreen buttons */
+      body.player-landscape-active #player-controls {
+        display: flex; position: absolute; z-index: 10;
+        top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+        right: max(10px, env(safe-area-inset-right)); justify-content: space-between;
+        pointer-events: none; opacity: 1; transition: opacity .3s ease;
+      }
+      body.player-landscape-active #player-controls.idle { opacity: 0; }
+      #player-controls button {
+        pointer-events: auto; width: 38px; height: 38px; border-radius: 9999px;
+        background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(255,255,255,.2);
+        display: flex; align-items: center; justify-content: center; font-size: 14px;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      }
+    }
+
+    /* Installed app (PWA) / browser fullscreen: respect notches */
+    @media (display-mode: fullscreen), (display-mode: standalone) {
+      body { padding-top: env(safe-area-inset-top); }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-20 md:pb-8 selection:bg-red-600 selection:text-white">
@@ -212,7 +277,11 @@
             <span class="text-[11px] text-slate-400 font-semibold">Select server/episode below if stream fails</span>
           </div>
           <div class="relative aspect-video w-full bg-slate-950">
-            <iframe id="video-iframe" src="" class="w-full h-full border-0" allowfullscreen webkitallowfullscreen mozallowfullscreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock" title="Video Player"></iframe>
+            <div id="player-controls">
+              <button type="button" onclick="exitPlayer()" aria-label="Close player"><i class="fa-solid fa-arrow-left"></i></button>
+              <button type="button" id="fs-btn" onclick="toggleImmersive()" aria-label="Toggle fullscreen"><i class="fa-solid fa-expand"></i></button>
+            </div>
+            <iframe id="video-iframe" src="" class="w-full h-full border-0" referrerpolicy="no-referrer" allow="autoplay; picture-in-picture; encrypted-media; screen-wake-lock" title="Video Player"></iframe>
             <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 text-center p-4">
               <div onclick="startPrimaryStream()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_35px_rgba(229,9,20,0.7)] cursor-pointer transition-transform hover:scale-110 mb-3">
                 <i class="fa-solid fa-play text-2xl ml-1"></i>
@@ -309,7 +378,7 @@
       <button onclick="closeTrailer()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-bold">
         <i class="fa-solid fa-xmark"></i>
       </button>
-      <iframe id="trailer-Modal-iframe" src="" class="w-full h-full border-0" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+      <iframe id="trailer-Modal-iframe" src="" class="w-full h-full border-0" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
     </div>
   </div>
 
@@ -338,7 +407,7 @@
   </nav>
 
   <!-- FRONTEND LOGIC -->
-  <script src="./config.js"></script>
+  <script src="./config.js" onerror="console.warn(&quot;config.js not found&quot;)"></script>
   <script>
     const API_BASE_URL = (
       window.MOVIES_API_BASE_URL ||
@@ -352,12 +421,94 @@
       return firstSegment ? firstSegment[0].replace(/\/?$/, '/') : '/';
     })();
 
-    // Block popups / new-tab ads / redirects opened from this page or its frames
-    (function () {
-      const nativeOpen = window.open;
-      window.open = function () { return null; };
-      window.addEventListener('beforeunload', function () {}, { passive: true });
-    })();
+    // Block popups / new-tab ads opened from this page
+    window.open = function () { return null; };
+
+    // ---------- helpers ----------
+    const escapeHTML = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+    const safeUrl = (u) => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+    const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#111622"/><text x="50%" y="50%" fill="#475569" font-family="sans-serif" font-size="18" text-anchor="middle">No Poster</text></svg>');
+    function onImgError(img) { img.onerror = null; img.src = PLACEHOLDER_IMG; }
+
+    // Items played via data-attributes (no inline string injection)
+    function bindPlayButtons(root) {
+      root.querySelectorAll('[data-embed]').forEach(btn => {
+        btn.addEventListener('click', () => playEmbedUrl(btn.dataset.embed, btn.dataset.label));
+      });
+    }
+
+    // ---------- Immersive / fullscreen ----------
+    const isStandalone = () =>
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+    async function enterImmersive() {
+      if (isStandalone() || fsElement()) return;
+      const el = document.documentElement;
+      try {
+        if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } catch (e) { /* not allowed, CSS fill-screen layout still works */ }
+      try { await screen.orientation.lock('landscape'); } catch (e) {}
+    }
+    async function exitImmersive() {
+      try { screen.orientation.unlock(); } catch (e) {}
+      try {
+        if (document.exitFullscreen && document.fullscreenElement) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen && fsElement()) document.webkitExitFullscreen();
+      } catch (e) {}
+    }
+    function toggleImmersive() { fsElement() ? exitImmersive() : enterImmersive(); }
+    function syncFsIcon() {
+      const i = document.querySelector('#fs-btn i');
+      if (i) i.className = fsElement() ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+    }
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFsIcon));
+
+    function setPlayerActive(on) {
+      document.documentElement.classList.toggle('player-landscape-active', on);
+      document.body.classList.toggle('player-landscape-active', on);
+      if (on) wakeControls(); else { exitImmersive(); releaseWakeLock(); }
+    }
+    function exitPlayer() {
+      setPlayerActive(false);
+      document.getElementById('video-iframe').src = '';
+      document.getElementById('player-placeholder').classList.remove('hidden');
+      document.getElementById('player-heading').textContent = 'Stream Player';
+    }
+
+    // auto-hide floating controls
+    let controlsTimer;
+    function wakeControls() {
+      const c = document.getElementById('player-controls');
+      if (!c) return;
+      c.classList.remove('idle');
+      clearTimeout(controlsTimer);
+      controlsTimer = setTimeout(() => c.classList.add('idle'), 3000);
+    }
+    document.addEventListener('touchstart', wakeControls, { passive: true });
+    document.addEventListener('mousemove', wakeControls, { passive: true });
+
+    // keep the screen awake while watching
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    }
+    function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && document.body.classList.contains('player-landscape-active')) requestWakeLock();
+    });
+
+    // Rotating the phone: landscape -> try immersive (only works if allowed), portrait -> leave fullscreen
+    function onOrientation() {
+      const landscape = window.matchMedia('(orientation: landscape)').matches;
+      if (!landscape && fsElement()) exitImmersive();
+    }
+    window.matchMedia('(orientation: landscape)').addEventListener?.('change', onOrientation);
 
     let currentState = {
       path: '/',
@@ -379,46 +530,47 @@
 
     // Create Movie Card HTML
     function createMovieCardHTML(item) {
-      const isOngoing = item.type.toUpperCase().includes('ONGOING');
-      const typeBg = isOngoing ? 'bg-emerald-600/95' : (item.type.toUpperCase().includes('SERIES') ? 'bg-blue-700/95' : 'bg-red-700/95');
+      const itemType = String(item.type || '');
+      const isOngoing = itemType.toUpperCase().includes('ONGOING');
+      const typeBg = isOngoing ? 'bg-emerald-600/95' : (itemType.toUpperCase().includes('SERIES') ? 'bg-blue-700/95' : 'bg-red-700/95');
 
       return `
-        <div onclick="openMovieDetails('${item.slug}')" class="movie-card group cursor-pointer flex flex-col rounded-xl overflow-hidden bg-[#111622] border border-slate-800/80 hover:border-red-500/60 relative select-none">
+        <div data-slug="${escapeHTML(item.slug)}" onclick="openMovieDetails(this.dataset.slug)" class="movie-card group cursor-pointer flex flex-col rounded-xl overflow-hidden bg-[#111622] border border-slate-800/80 hover:border-red-500/60 relative select-none">
           <div class="relative w-full overflow-hidden bg-slate-950" style="aspect-ratio: 2/3;">
-            <img src="${item.poster}" alt="${item.title}" loading="lazy"
+            <img src="${escapeHTML(safeUrl(item.poster) || PLACEHOLDER_IMG)}" alt="${escapeHTML(item.title)}" loading="lazy"
               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 ${item.isAdult ? 'blur-[2px] group-hover:blur-0' : ''}"
-              onerror="this.src='https://via.placeholder.com/300x450/111622/475569?text=No+Poster'" />
+              onerror="onImgError(this)" />
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/30 opacity-85"></div>
 
             <!-- Top Left Rating -->
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-1 z-10">
               <span class="flex items-center gap-1 bg-black/90 text-yellow-400 text-[9px] font-black px-1.5 py-0.5 rounded border border-white/10">
-                <i class="fa-solid fa-star text-[8px]"></i> ${item.rating}
+                <i class="fa-solid fa-star text-[8px]"></i> ${escapeHTML(item.rating)}
               </span>
             </div>
 
             <!-- Top Right Quality -->
             <div class="absolute top-1.5 right-1.5 z-10">
               <span class="bg-gradient-to-r from-red-600 to-rose-600 text-[9px] px-1.5 py-0.5 rounded text-white font-black uppercase shadow">
-                ${item.quality}
+                ${escapeHTML(item.quality)}
               </span>
             </div>
 
             <!-- Status Pill -->
             ${item.statusBadge ? `
               <div class="absolute bottom-7 left-1/2 -translate-x-1/2 bg-amber-500 text-black font-extrabold text-[9px] px-2 py-0.5 rounded-full shadow whitespace-nowrap z-10 max-w-[90%] truncate">
-                ${item.statusBadge}
+                ${escapeHTML(item.statusBadge)}
               </div>
             ` : ''}
 
             <!-- Bottom Left Audio -->
             <div class="absolute bottom-1.5 left-1.5 text-[9px] px-1.5 py-0.5 rounded text-white font-black uppercase z-10 bg-cyan-700/95 max-w-[48%] truncate">
-              ${item.audio}
+              ${escapeHTML(item.audio)}
             </div>
 
             <!-- Bottom Right Type -->
             <div class="absolute bottom-1.5 right-1.5 text-white text-[9px] font-black px-1.5 py-0.5 rounded z-10 uppercase ${typeBg}">
-              ${item.type}
+              ${escapeHTML(item.type)}
             </div>
 
             <!-- Hover Play Icon -->
@@ -431,11 +583,11 @@
 
           <div class="flex flex-col items-center justify-center px-2 py-2 bg-slate-950/90 border-t border-slate-800/80 gap-1 min-h-[56px]">
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-semibold">
-              ${item.views ? `<span class="text-sky-400 font-bold"><i class="fa-regular fa-eye mr-0.5"></i>${item.views}</span>` : ''}
-              ${item.timeAgo ? `<span>• ${item.timeAgo}</span>` : ''}
+              ${item.views ? `<span class="text-sky-400 font-bold"><i class="fa-regular fa-eye mr-0.5"></i>${escapeHTML(item.views)}</span>` : ''}
+              ${item.timeAgo ? `<span>• ${escapeHTML(item.timeAgo)}</span>` : ''}
             </div>
             <h3 class="text-xs sm:text-[13px] font-bold text-slate-100 line-clamp-2 text-center leading-tight group-hover:text-red-400 transition-colors">
-              ${item.title} ${item.year ? `<span class="text-slate-400 font-normal">(${item.year})</span>` : ''}
+              ${escapeHTML(item.title)} ${item.year ? `<span class="text-slate-400 font-normal">(${escapeHTML(item.year)})</span>` : ''}
             </h3>
           </div>
         </div>
@@ -491,7 +643,7 @@
         loader.classList.add('hidden');
 
         if (!data.success) {
-          grid.innerHTML = `<div class="col-span-full py-16 text-center text-red-400 font-bold">${describeApiError(data)}</div>`;
+          grid.innerHTML = `<div class="col-span-full py-16 text-center text-red-400 font-bold">${escapeHTML(describeApiError(data))}</div>`;
           return;
         }
         if (!data.items || data.items.length === 0) {
@@ -524,6 +676,7 @@
     }
 
     function leaveMovieRoute() {
+      setPlayerActive(false);
       if (getMovieSlugFromUrl()) {
         history.pushState(null, '', APP_BASE_PATH);
       }
@@ -565,6 +718,7 @@
       document.getElementById('details-content').classList.add('hidden');
 
       // Reset player
+      setPlayerActive(false);
       document.getElementById('video-iframe').src = '';
       document.getElementById('player-placeholder').classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -585,18 +739,20 @@
 
         // Populate Metadata
         document.getElementById('detail-title').textContent = d.title;
-        document.getElementById('detail-poster').src = d.poster;
+        const posterEl = document.getElementById('detail-poster');
+        posterEl.onerror = () => onImgError(posterEl);
+        posterEl.src = safeUrl(d.poster) || PLACEHOLDER_IMG;
         document.getElementById('detail-quality').textContent = d.quality || 'HD';
         document.getElementById('detail-year').textContent = d.year || 'N/A';
-        document.getElementById('detail-rating').innerHTML = `<i class="fa-solid fa-star text-[10px]"></i> ${d.rating}`;
+        document.getElementById('detail-rating').innerHTML = `<i class="fa-solid fa-star text-[10px]"></i> ${escapeHTML(d.rating)}`;
         document.getElementById('detail-views').textContent = `${d.views} views`;
         document.getElementById('detail-synopsis').textContent = d.synopsis || 'No description available.';
-        document.getElementById('detail-cast').textContent = d.cast.length ? d.cast.join(', ') : 'N/A';
-        document.getElementById('detail-languages').textContent = d.languages.length ? d.languages.join(', ') : 'Dual Audio / Multi';
+        document.getElementById('detail-cast').textContent = (d.cast || []).length ? d.cast.join(', ') : 'N/A';
+        document.getElementById('detail-languages').textContent = (d.languages || []).length ? d.languages.join(', ') : 'Dual Audio / Multi';
 
         // Genres
-        document.getElementById('detail-genres').innerHTML = d.genres.map(g =>
-          `<button onclick="loadCategory('/genre/${g.toLowerCase()}', '${g} Movies')" class="bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1 rounded-lg transition-colors">${g}</button>`
+        document.getElementById('detail-genres').innerHTML = (d.genres || []).map(g =>
+          `<button data-genre="${escapeHTML(g)}" onclick="loadCategory('/genre/' + encodeURIComponent(this.dataset.genre.toLowerCase()), this.dataset.genre + ' Movies')" class="bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1 rounded-lg transition-colors">${escapeHTML(g)}</button>`
         ).join('');
 
         // Trailer button
@@ -613,10 +769,11 @@
         if (d.episodes && d.episodes.length > 0) {
           epSection.classList.remove('hidden');
           epGrid.innerHTML = d.episodes.map((ep, idx) => `
-            <button onclick="playEmbedUrl('${ep.embedUrl}', '${ep.name}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-600 text-white text-xs font-bold border border-slate-700 truncate transition-all">
-              ${ep.name || `Ep ${idx + 1}`}
+            <button data-embed="${escapeHTML(safeUrl(ep.embedUrl))}" data-label="${escapeHTML(ep.name || `Ep ${idx + 1}`)}" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-600 text-white text-xs font-bold border border-slate-700 truncate transition-all">
+              ${escapeHTML(ep.name || `Ep ${idx + 1}`)}
             </button>
           `).join('');
+          bindPlayButtons(epGrid);
         } else {
           epSection.classList.add('hidden');
         }
@@ -627,19 +784,20 @@
           dlContainer.innerHTML = d.links.map(l => `
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
               <div>
-                <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase">${l.quality}</span>
-                <p class="text-xs font-bold text-slate-200 mt-1">${l.name || `Server (${l.quality})`}</p>
+                <span class="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase">${escapeHTML(l.quality)}</span>
+                <p class="text-xs font-bold text-slate-200 mt-1">${escapeHTML(l.name || `Server (${l.quality})`)}</p>
               </div>
               <div class="flex items-center gap-1.5">
-                <button onclick="playEmbedUrl('${l.embedUrl}', '${d.title} (${l.quality})')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-extrabold border border-slate-700">
+                <button data-embed="${escapeHTML(safeUrl(l.embedUrl))}" data-label="${escapeHTML(d.title + ' (' + l.quality + ')')}" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-extrabold border border-slate-700">
                   <i class="fa-solid fa-play mr-1"></i> Play
                 </button>
-                <a href="${l.link}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold no-underline shadow">
+                <a href="${escapeHTML(safeUrl(l.link))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold no-underline shadow">
                   <i class="fa-solid fa-download mr-1"></i> Download
                 </a>
               </div>
             </div>
           `).join('');
+          bindPlayButtons(dlContainer);
         } else {
           dlContainer.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-4">Direct links are being updated.</div>`;
         }
@@ -649,7 +807,7 @@
         if (d.screenshots && d.screenshots.length > 0) {
           scSection.classList.remove('hidden');
           document.getElementById('screenshots-grid').innerHTML = d.screenshots.map(src =>
-            `<a href="${src}" target="_blank"><img src="${src}" class="w-full h-36 sm:h-44 object-cover rounded-xl border border-slate-800 hover:scale-[1.02] transition-transform" loading="lazy" /></a>`
+            `<a href="${escapeHTML(safeUrl(src))}" target="_blank" rel="noopener noreferrer"><img src="${escapeHTML(safeUrl(src))}" onerror="this.closest('a').remove()" class="w-full h-36 sm:h-44 object-cover rounded-xl border border-slate-800 hover:scale-[1.02] transition-transform" loading="lazy" /></a>`
           ).join('');
         } else {
           scSection.classList.add('hidden');
@@ -668,6 +826,7 @@
       } catch (err) {
         document.getElementById('details-loader').classList.add('hidden');
         alert('Error loading details.');
+        closeDetailsView();
       }
     }
 
@@ -682,13 +841,18 @@
 
     function playEmbedUrl(url, label) {
       if (!url) return;
+      url = safeUrl(url);
+      if (!url) { alert('Invalid stream link.'); return; }
       document.getElementById('player-placeholder').classList.add('hidden');
       document.getElementById('video-iframe').src = url;
-      document.getElementById('player-heading').textContent = `Playing: ${label}`;
-      document.getElementById('player-wrapper').scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('player-heading').textContent = `Playing: ${label || ''}`;
+      setPlayerActive(true);
+      requestWakeLock();
+      document.getElementById('player-wrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function closeDetailsView() {
+      setPlayerActive(false);
       document.getElementById('video-iframe').src = '';
       document.getElementById('details-view').classList.add('hidden');
       document.getElementById('grid-view').classList.remove('hidden');
@@ -739,7 +903,10 @@
     function openTrailer() {
       const d = currentState.currentItem;
       if (!d || !d.trailerUrl) return;
-      let embed = d.trailerUrl.replace('watch?v=', 'embed/');
+      let embed = d.trailerUrl;
+      const m = String(embed).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+      if (m) embed = `https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0`;
+      if (!safeUrl(embed)) return;
       document.getElementById('trailer-Modal-iframe').src = embed;
       document.getElementById('trailer-modal').classList.remove('hidden');
     }
@@ -764,7 +931,7 @@
           poster: d.poster,
           rating: d.rating,
           quality: d.quality,
-          audio: d.languages[0] || 'Audio',
+          audio: (d.languages && d.languages[0]) || 'Audio',
           type: d.isSeries ? 'SERIES' : 'MOVIE',
           statusBadge: '',
           views: d.views,
@@ -816,6 +983,14 @@
       }
     });
     window.addEventListener('popstate', handleLocationChange);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('trailer-modal').classList.contains('hidden')) closeTrailer();
+      else if (document.body.classList.contains('player-landscape-active')) exitPlayer();
+    });
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
